@@ -5,5 +5,12 @@
 <header><div class="wrap"><strong><i>◒</i> Compàs</strong><nav>
 <button onclick="go(0)">Resum</button><button onclick="go(1)">Entrades</button><button onclick="go(2)">Etiquetes</button>
 </nav><button class="primary" onclick="edit()">＋ Nova entrada</button></div></header>
+<aside class="wrap"><small id="syncStatus" role="status">Mode local</small>
+<button id="connect" onclick="connect()">Connecta Drive</button>
+<button id="disconnect" hidden onclick="disconnect()">Desconnecta</button>
+<details><summary>Còpies</summary><button onclick="exportData()">Exporta</button>
+<button onclick="document.querySelector('#file').click()">Importa</button>
+<input hidden id="file" type="file" accept=".json" onchange="importData(this)"></details></aside>
 <main class="wrap"></main><dialog></dialog>
-<script src="calendar.js"></script><script src="app.js"></script></html>
+<script src="calendar.js"></script><script src="app.js"></script><script src="drive.js"></script>
+<script async defer src="https://accounts.google.com/gsi/client"></script></html>

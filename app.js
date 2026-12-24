@@ -2,7 +2,8 @@
 const today=new Date().toLocaleDateString('sv-SE')
 const names='Gener Febrer Març Abril Maig Juny Juliol Agost Setembre Octubre Novembre Desembre'.split(' ')
 let year=+today.slice(0,4), month=+today.slice(5,7)-1, page=0, filter=''
-const db=JSON.parse(localStorage.compas||'{"items":[],"groups":[]}')
+let margin=Number(localStorage.compasMargin??5)
+let db=JSON.parse(localStorage.compas||'{"items":[],"groups":[]}')
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 const euro=n=>(n/100).toLocaleString('ca-ES',{style:'currency',currency:'EUR'})
 const fmt=d=>d.split('-').reverse().join('/')
@@ -11,9 +12,10 @@ const btn=(label,action)=>`<button onclick="${action}">${label}</button>`
 const options=(list,current)=>list.map(([v,l])=>`<option value="${v}" ${v===current?'selected':''}>${esc(l)}</option>`).join('')
 const tags=()=>db.groups.flatMap(g=>g.values.map(v=>[v.id,g.name+': '+v.name]))
 function save(){
-  localStorage.compas=JSON.stringify(db)
   modal.close()
   render()
+  if(token)sync('save')
+  else localStorage.compas=JSON.stringify(db)
 }
 function go(n){page=n;render()}
 function shiftYear(n){year=Math.max(1000,Math.min(9999,year+n));render()}
@@ -43,10 +45,18 @@ function render(){
   const ms=schedule(items,year), m=ms[month]
   const max=Math.max(1,...ms.flatMap(x=>[x.expense,x.income]))
   const avg=ms.reduce((s,x)=>s+x.expense,0)/12
+  const total=ms.reduce((s,x)=>s+x.expense,0)
+  const bands=[[],[],[]]
+  ms.forEach((x,i)=>{
+    const delta=x.expense*12-total
+    bands[Math.abs(delta)*100<=total*margin?1:delta>0?0:2].push(names[i])
+  })
   const card=(title,value)=>`<section class="card">${title}<div class="amount">${euro(value)}</div></section>`
   main.innerHTML=`<div class="line"><h1>Resum anual</h1><div class="tools">${btn('‹','shiftYear(-1)')}<b>${year}</b>${btn('›','shiftYear(1)')}</div></div>
   <div class="grid">${card('Despesa mitjana mensual',avg)}${card('Despeses · '+names[month],m.expense)}${card('Ingressos · '+names[month],m.income)}</div>
   <section class="card"><div class="line"><h2>Previsió mensual</h2><small><span class="out"></span>Despeses <span class="in"></span>Ingressos</small>${selector}</div>
+  <div class="bands">${['Per sobre','Al voltant','Per sota'].map((label,i)=>`<details><summary><b>${bands[i].length}</b> ${label}</summary><small>${bands[i].join(', ')||'Cap mes'}</small></details>`).join('')}</div>
+  <div class="line"><small>Mesos segons la despesa mitjana</small><label class="margin">Marge ± <input type="number" min="0" max="100" step="1" value="${margin}" onchange="if(this.value && this.checkValidity()){margin=+this.value;localStorage.compasMargin=margin}render()"> %</label></div>
   ${!items.length?'<p class="muted">Afegeix la primera entrada per veure la previsió. Selecciona un mes per consultar-ne el detall.</p>':''}<div class="chart">${ms.map((x,i)=>`<button class="bar ${i===month?'active':''}" onclick="month=${i};render()" title="${names[i]} · Despeses: ${euro(x.expense)} · Ingressos: ${euro(x.income)}"><span class="total">${euro(x.expense)}</span><span class="pair"><span class="out" style="height:${100*x.expense/max}%"></span><span class="in" style="height:${100*x.income/max}%"></span></span>${names[i].slice(0,3)}</button>`).join('')}</div></section>
   <section class="card"><div class="line"><h2>${names[month]} de ${year}</h2><b>Saldo: ${euro(m.income-m.expense)}</b></div>
   ${m.rows.map(r=>row(r.item,r.date,r.amount)).join('')||'<p class="muted">No hi ha moviments previstos aquest mes.</p>'+btn('＋ Nova entrada','edit()')}</section>`

@@ -58,3 +58,30 @@ button{padding:9px}
 .total{font-size:11px;margin-bottom:4px}
 .chart{height:232px;background-position:0 20px}
 @media(max-width:850px){.total{display:none}.chart{overflow-x:auto}.bar{min-width:36px}}
+aside,.bands,.margin{display:flex;align-items:center;gap:10px}
+aside{justify-content:flex-end;flex-wrap:wrap;padding-top:14px}
+aside button,summary,.margin{font-size:14px;cursor:pointer}
+aside button{padding:9px}
+.bands{align-items:flex-start;margin:20px 0 6px}
+.bands details{flex:1;background:#f6f7fb;padding:12px;border-radius:12px}
+.bands b{font-size:21px;color:#5843cf}
+.bands details:last-child b{color:#087d70}
+.margin{margin:0}
+.margin input[type=number]{width:72px;margin:0;padding:7px}
+@media(max-width:700px){
+aside{justify-content:center;gap:7px}
+.bands{gap:5px}
+.bands details{padding:8px 4px;text-align:center;min-width:0;overflow-wrap:anywhere}
+.bands summary{font-size:12px}
+.bands b{display:block}
+.chart{height:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;background:none;overflow:visible}
+.bar{border:1px solid #e6e5f4;font-size:13px;padding:8px 0;min-height:92px}
+.bar .total{display:block;font-size:11px;overflow-wrap:anywhere;max-width:100%}
+.pair{height:40px;margin-bottom:3px;gap:3px;max-width:32px}
+.row{flex-wrap:wrap}
+.row>span{min-width:92px}
+select{max-width:100%}
+nav button,button,input,select{min-height:44px}
+input,select{font-size:16px}
+.grid .card{min-width:0;overflow-wrap:anywhere}
+}

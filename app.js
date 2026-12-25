@@ -1,7 +1,7 @@
-﻿const main=document.querySelector('main'), modal=document.querySelector('dialog')
+const main=document.querySelector('main'), modal=document.querySelector('dialog')
 const today=new Date().toLocaleDateString('sv-SE')
 const names='Gener Febrer Març Abril Maig Juny Juliol Agost Setembre Octubre Novembre Desembre'.split(' ')
-let year=+today.slice(0,4), month=+today.slice(5,7)-1, page=0, filter=''
+let month=0, page=0, filter=''
 let margin=Number(localStorage.compasMargin??5)
 let db=JSON.parse(localStorage.compas||'{"items":[],"groups":[]}')
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
@@ -14,11 +14,9 @@ const tags=()=>db.groups.flatMap(g=>g.values.map(v=>[v.id,g.name+': '+v.name]))
 function save(){
   modal.close()
   render()
-  if(token)sync('save')
-  else localStorage.compas=JSON.stringify(db)
+  persistChanges()
 }
 function go(n){page=n;render()}
-function shiftYear(n){year=Math.max(1000,Math.min(9999,year+n));render()}
 function row(x,date,amount){
   const income=x.type==='income'
   const state=x.end<=today&&x.end?'Finalitzada':paused(x,today)?'En pausa':today<x.start?'Programada':!x.unit&&today>x.start?'Completada':'Activa'
@@ -42,23 +40,25 @@ function render(){
     main.innerHTML='<div class="line"><h1>Entrades</h1>'+selector+'</div><section class="card">'+(items.map(x=>row(x)).join('')||'No hi ha entrades.')+'</section>'
     return
   }
-  const ms=schedule(items,year), m=ms[month]
+  const now=new Date(), year=now.getFullYear(), start=now.getMonth()
+  const ms=schedule(items,year).slice(start).concat(schedule(items,year+1).slice(0,start)), m=ms[month]
+  const label=i=>names[(start+i)%12]+' '+(year+Math.floor((start+i)/12))
   const max=Math.max(1,...ms.flatMap(x=>[x.expense,x.income]))
   const avg=ms.reduce((s,x)=>s+x.expense,0)/12
   const total=ms.reduce((s,x)=>s+x.expense,0)
   const bands=[[],[],[]]
   ms.forEach((x,i)=>{
     const delta=x.expense*12-total
-    bands[Math.abs(delta)*100<=total*margin?1:delta>0?0:2].push(names[i])
+    bands[Math.abs(delta)*100<=total*margin?1:delta>0?0:2].push(label(i))
   })
   const card=(title,value)=>`<section class="card">${title}<div class="amount">${euro(value)}</div></section>`
-  main.innerHTML=`<div class="line"><h1>Resum anual</h1><div class="tools">${btn('‹','shiftYear(-1)')}<b>${year}</b>${btn('›','shiftYear(1)')}</div></div>
-  <div class="grid">${card('Despesa mitjana mensual',avg)}${card('Despeses · '+names[month],m.expense)}${card('Ingressos · '+names[month],m.income)}</div>
-  <section class="card"><div class="line"><h2>Previsió mensual</h2><small><span class="out"></span>Despeses <span class="in"></span>Ingressos</small>${selector}</div>
-  <div class="bands">${['Per sobre','Al voltant','Per sota'].map((label,i)=>`<details><summary><b>${bands[i].length}</b> ${label}</summary><small>${bands[i].join(', ')||'Cap mes'}</small></details>`).join('')}</div>
-  <div class="line"><small>Mesos segons la despesa mitjana</small><label class="margin">Marge ± <input type="number" min="0" max="100" step="1" value="${margin}" onchange="if(this.value && this.checkValidity()){margin=+this.value;localStorage.compasMargin=margin}render()"> %</label></div>
-  ${!items.length?'<p class="muted">Afegeix la primera entrada per veure la previsió. Selecciona un mes per consultar-ne el detall.</p>':''}<div class="chart">${ms.map((x,i)=>`<button class="bar ${i===month?'active':''}" onclick="month=${i};render()" title="${names[i]} · Despeses: ${euro(x.expense)} · Ingressos: ${euro(x.income)}"><span class="total">${euro(x.expense)}</span><span class="pair"><span class="out" style="height:${100*x.expense/max}%"></span><span class="in" style="height:${100*x.income/max}%"></span></span>${names[i].slice(0,3)}</button>`).join('')}</div></section>
-  <section class="card"><div class="line"><h2>${names[month]} de ${year}</h2><b>Saldo: ${euro(m.income-m.expense)}</b></div>
+  main.innerHTML=`<div class="line"><h1>Previsió</h1><small>${label(0)} – ${label(11)}</small></div>
+  <div class="grid">${card('Mitjana mensual',avg)}${card('Despeses · '+label(month),m.expense)}${card('Ingressos · '+label(month),m.income)}</div>
+  <section class="card"><div class="line"><h2>12 mesos</h2><small><span class="out"></span>Despeses <span class="in"></span>Ingressos</small>${selector}</div>
+  <details class="analysis"><summary>Comparació amb la mitjana</summary><div class="bands">${['Per sobre','Al voltant','Per sota'].map((label,i)=>`<details><summary><b>${bands[i].length}</b> ${label}</summary><small>${bands[i].join(', ')||'Cap mes'}</small></details>`).join('')}</div>
+  <div class="line"><small>Mesos segons la despesa mitjana</small><label class="margin">Marge ± <input type="number" min="0" max="100" step="1" value="${margin}" onchange="if(this.value && this.checkValidity()){margin=+this.value;localStorage.compasMargin=margin}render()"> %</label></div></details>
+  ${!items.length?'<p class="muted">Afegeix la primera entrada per veure la previsió. Selecciona un mes per consultar-ne el detall.</p>':''}<div class="chart">${ms.map((x,i)=>`<button class="bar ${i===month?'active':''}" onclick="month=${i};render()" title="${label(i)} · Despeses: ${euro(x.expense)} · Ingressos: ${euro(x.income)}"><span class="total">${euro(x.expense)}</span><span class="pair"><span class="out" style="height:${100*x.expense/max}%"></span><span class="in" style="height:${100*x.income/max}%"></span></span>${label(i).slice(0,3)}</button>`).join('')}</div></section>
+  <section class="card"><div class="line"><h2>${label(month)}</h2><b>Saldo: ${euro(m.income-m.expense)}</b></div>
   ${m.rows.map(r=>row(r.item,r.date,r.amount)).join('')||'<p class="muted">No hi ha moviments previstos aquest mes.</p>'+btn('＋ Nova entrada','edit()')}</section>`
 }
 function form(title,body,submit){
@@ -91,7 +91,7 @@ function edit(key){
   const x=db.items.find(x=>x.id===key)||{id:id(),tags:[],prices:[],breaks:[]}
   const labels=db.groups.map(g=>`<fieldset><legend>${esc(g.name)}</legend>${g.values.map(v=>`<label><input type="checkbox" name="tags" value="${v.id}" ${x.tags.includes(v.id)?'checked':''}>${esc(v.name)}</label>`).join('')}</fieldset>`).join('')
   const action=(l,k)=>btn(l,`changeEntry('${key}','${k}')`)
-  const history=key?`<p>Inici: ${fmt(x.start)} · ${x.type==='expense'?'Despesa':'Ingrés'} · ${x.unit?'Cada '+x.every+' '+x.unit:'Una vegada'}</p>
+  const history=key?`<button type="button" class="danger" onclick="removeEntry('${key}')">Esborra ${x.type==='expense'?'la despesa':'l’ingrés'}</button><p>Inici: ${fmt(x.start)} · ${x.type==='expense'?'Despesa':'Ingrés'} · ${x.unit?'Cada '+x.every+' '+x.unit:'Una vegada'}</p>
   <b>Historial d’imports</b>${x.prices.map(p=>'<p>Des del '+fmt(p.date)+' · '+euro(p.amount)+'</p>').join('')}
   ${x.breaks.map(b=>'<p>Pausa: '+fmt(b.start)+(b.end?' → represa: '+fmt(b.end):'')).join('')}
   ${x.end?'<p>Fi: '+fmt(x.end)+'</p>':'<div class="tools">'+action('Canvia l’import','price')+(x.breaks.at(-1)&&!x.breaks.at(-1).end?action('Reprèn','resume'):action('Pausa','pause'))+action('Finalitza','end')+'</div>'}`:''
@@ -105,7 +105,8 @@ function edit(key){
       if(!key){
         Object.assign(x,{type:f.kind,start:f.start,every:+f.every,unit:f.unit,prices:[{date:f.start,amount:Math.round(f.price*100)}]})
         db.items.push(x)
-        year=+x.start.slice(0,4);month=+x.start.slice(5,7)-1
+        const offset=(+x.start.slice(0,4)-new Date().getFullYear())*12 + Number(x.start.slice(5,7))-1-new Date().getMonth()
+        month=offset>=0&&offset<12?offset:0
       }
       if(!x.tags.includes(filter))filter=''
       save()
@@ -129,3 +130,9 @@ function changeEntry(key,kind){
   })
 }
 render()
+function removeEntry(key){
+  const entry=db.items.find(x=>x.id===key)
+  if(!entry||!confirm('Esborra «'+entry.name+'», inclosos l’historial i totes les repeticions? Per conservar el passat, tria Finalitza.'))return
+  db.items=db.items.filter(x=>x.id!==key)
+  save()
+}

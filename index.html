@@ -1,5 +1,6 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="ca"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="192.png"><meta name="theme-color" content="#5946db">
 <title>Compàs · Finances personals</title>
 <link rel="stylesheet" href="style.css">
 <header><div class="wrap"><strong><i>◒</i> Compàs</strong><nav>
@@ -8,9 +9,9 @@
 <aside class="wrap"><small id="syncStatus" role="status">Mode local</small>
 <button id="connect" onclick="connect()">Connecta Drive</button>
 <button id="disconnect" hidden onclick="disconnect()">Desconnecta</button>
-<details><summary>Còpies</summary><button onclick="exportData()">Exporta</button>
+<details><summary>Opcions</summary><button id="install">Instal·la</button><button onclick="exportData()">Exporta</button>
 <button onclick="document.querySelector('#file').click()">Importa</button>
 <input hidden id="file" type="file" accept=".json" onchange="importData(this)"></details></aside>
 <main class="wrap"></main><dialog></dialog>
 <script src="calendar.js"></script><script src="app.js"></script><script src="drive.js"></script>
-<script async defer src="https://accounts.google.com/gsi/client"></script></html>
+<script src="install.js"></script><script async defer src="https://accounts.google.com/gsi/client"></script></html>

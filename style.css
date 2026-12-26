@@ -117,3 +117,13 @@ h2{font-size:16px}
 .line small{font-size:12px}
 .line select{max-width:100%;padding:5px}
 }
+nav{flex-wrap:wrap}
+.prices h2,.change{overflow-wrap:anywhere}
+.change{display:grid;grid-template-columns:1fr 2fr 1fr;gap:6px;align-items:center;font-variant-numeric:tabular-nums;padding:12px 0;border-top:1px solid #eceef5;margin-top:8px}
+.change>b{text-align:right}
+.rise{color:#ae4323}
+@media(max-width:700px){
+nav button{font-size:14px;padding:6px 3px;flex:auto}
+.change{grid-template-columns:2fr 1fr;font-size:14px}
+.change small{grid-column:span 2}
+}

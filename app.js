@@ -26,10 +26,31 @@ function row(x,date,amount){
     ${tags().filter(([key])=>x.tags.includes(key)).map(([,label])=>'<span class="tag">'+esc(label)+'</span>').join('')}</span>
     <b class="${income?'green':''}">${income?'+':'−'}${euro(amount??at(x,today)??x.prices[0].amount)}</b> ›</button>`
 }
+function priceHistory(items,selector){
+  const groups=items.map(item=>{
+    const changes=[]
+    item.prices.forEach(({date,amount},i)=>{
+      if(!i || (item.end && date>=item.end))return
+      const before=item.prices[i-1].amount
+      if(amount!==before)changes.push({date,before,amount})
+    })
+    return {item,changes:changes.reverse()}
+  }).filter(g=>g.changes.length).sort((a,b)=>b.changes[0].date.localeCompare(a.changes[0].date))
+  main.innerHTML=`<div class="line"><h1>Historial de preus</h1>${selector}</div>`+
+    (groups.map(({item,changes})=>`<section class="card prices">
+      <div class="line"><h2>${esc(item.name)}</h2>${btn('Edita',`edit('${item.id}')`)}</div>
+      ${changes.map(({date,before,amount})=>{
+        const diff=amount-before
+        return `<div class="change"><small>${fmt(date)}${date>today?' · Previst':''}</small>
+          <span>${euro(before)} → <b>${euro(amount)}</b></span>
+          <b class="${diff>0?'rise':'green'}">${diff>0?'+':''}${euro(diff)}</b></div>`
+      }).join('')}</section>`).join('')||'<p class="muted">No hi ha canvis de preu. Quan canviïs l’import d’una entrada, aquí en veuràs l’evolució.</p>')
+}
 function render(){
   document.querySelectorAll('nav button').forEach((b,i)=>b.classList.toggle('active',i===page))
   const items=db.items.filter(x=>!filter||x.tags.includes(filter))
   const selector=`<select aria-label="Filtra per etiqueta" onchange="filter=this.value;render()">${options([['','Totes les etiquetes'],...tags()],filter)}</select>`
+  if(page===3)return priceHistory(items,selector)
   if(page===2){
     main.innerHTML='<div class="line"><h1>Etiquetes</h1>'+btn('＋ Nou grup','group()')+'</div>'+
     db.groups.map(g=>`<section class="card"><div class="line"><h2>${esc(g.name)}</h2>${btn('Edita',`group('${g.id}')`)}</div>${g.values.map(v=>'<span class="tag">'+esc(v.name)+'</span>').join('')}</section>`).join('')+

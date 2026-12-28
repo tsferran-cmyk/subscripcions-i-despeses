@@ -6,6 +6,8 @@ Gestor de despeses i ingressos planificats en català. Obre [index.html](./index
 
 En mode local les dades es desen només al navegador (localStorage). Canviar de navegador, perfil o origen no les transfereix. Esborrar les dades del lloc les elimina. GitHub només conté el codi.
 
+- A Entrades, crea una despesa amb el pressupost (per exemple, «Coses de casa»). En una altra despesa, tria aquest pressupost a «Depèn de». El vincle s’aplica a tota l’entrada i només el pressupost compta al resum. Per desvincular-la, selecciona «Cartera principal».
+- A Subcarteres, tria un mes per comparar els imports previstos del pressupost i de les despeses vinculades. No s’arrosseguen saldos entre mesos. Només hi ha un nivell i cal desvincular les despeses abans d’esborrar el pressupost.
 - A Etiquetes, crea grups amb valors separats per comes. Marca tants valors com calgui a cada entrada.
 - A Entrades, obre una fitxa per afegir imports amb data d’efecte, pauses, represes o una data de fi. Desa els canvis de nom i etiquetes abans d’obrir una acció.
 - La pausa i el final exclouen la data indicada. La represa la inclou i respecta el calendari inicial. Els mesos curts utilitzen l’últim dia disponible.

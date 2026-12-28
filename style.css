@@ -118,6 +118,14 @@ h2{font-size:16px}
 .line select{max-width:100%;padding:5px}
 }
 nav{flex-wrap:wrap}
+.wallet progress{width:100%;accent-color:#5946db;margin:12px 0}
+.wallet h2{overflow-wrap:anywhere}
+.wallet>button:last-child{margin-top:10px}
+@media(max-width:900px){
+header .wrap{flex-wrap:wrap}
+nav{order:3;width:100%;justify-content:center;gap:0}
+nav button{flex:auto;padding-inline:4px}
+}
 .prices h2,.change{overflow-wrap:anywhere}
 .change{display:grid;grid-template-columns:1fr 2fr 1fr;gap:6px;align-items:center;font-variant-numeric:tabular-nums;padding:12px 0;border-top:1px solid #eceef5;margin-top:8px}
 .change>b{text-align:right}

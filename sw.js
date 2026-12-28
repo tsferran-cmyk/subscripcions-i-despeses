@@ -1,4 +1,4 @@
-const cacheName='compas-shell-v1'
+const cacheName='compas-shell-v2'
 const files=['./','index.html','app.js','calendar.js','drive.js','install.js','style.css','manifest.webmanifest','192.png','512.png']
 self.addEventListener('install',event=>event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(files))))
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('compas-shell-')&&k!==cacheName).map(k=>caches.delete(k))))))

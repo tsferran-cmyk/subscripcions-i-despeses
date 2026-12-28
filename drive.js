@@ -17,6 +17,13 @@ function validate(data){
       Number.isSafeInteger(x.every)&&x.every>0&&x.tags.every(validId)&&
       x.prices.length&&x.prices.every(p=>date(p.date)&&Number.isSafeInteger(p.amount))&&
       x.breaks.every(b=>date(b.start)&&(!b.end||date(b.end)))))throw Error('Format de dades no vàlid.')
+  const byId=new Map(data.items.map(x=>[x.id,x]))
+  for(const x of data.items){
+    if(x.parentId===undefined)continue
+    const parent=byId.get(x.parentId)
+    if(x.type!=='expense'||parent?.type!=='expense'||parent.parentId!==undefined||byId.size!==data.items.length)
+      throw Error('Vincle de subcartera no vàlid: '+x.name)
+  }
   return data
 }
 async function request(url,method='GET',body,headers={}){
@@ -106,7 +113,7 @@ function persistChanges(){
 function mergeData(base,local,cloud){
   const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
   const describe=x=>!x?'Esborrada':x.prices?
-    [x.name,x.type==='income'?'Ingrés':'Despesa',x.start,x.every+' '+x.unit,x.prices.map(p=>p.date+': '+euro(p.amount)).join(', '),'Fi: '+(x.end||'—'),'Pauses: '+JSON.stringify(x.breaks),'Etiquetes: '+x.tags.join(', ')].join(' · '):
+    [x.name,'Depèn de: '+(x.parentId||'Cartera principal'),x.type==='income'?'Ingrés':'Despesa',x.start,x.every+' '+x.unit,x.prices.map(p=>p.date+': '+euro(p.amount)).join(', '),'Fi: '+(x.end||'—'),'Pauses: '+JSON.stringify(x.breaks),'Etiquetes: '+x.tags.join(', ')].join(' · '):
     x.name+': '+x.values.map(v=>v.name).join(', ')
   function collection(key){
     const [before,here,there]=[base,local,cloud].map(source=>new Map(source[key].map(x=>[x.id,x])))
@@ -125,7 +132,7 @@ function mergeData(base,local,cloud){
     }
     return list
   }
-  return {items:collection('items'),groups:collection('groups')}
+  return validate({items:collection('items'),groups:collection('groups')})
 }
 function resetConnection(){
   token=remoteId=''

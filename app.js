@@ -17,12 +17,40 @@ function save(){
   persistChanges()
 }
 function go(n){page=n;render()}
+const dependents=key=>db.items.filter(x=>x.parentId===key)
+function wallets(year,start,label){
+  const parents=db.items.filter(x=>dependents(x.id).length)
+  const period=new Date(year,start+month,1)
+  const picker=`<select aria-label="Mes de la subcartera" onchange="month=+this.value;render()">${options(Array.from({length:12},(_,i)=>[i,label(i)]),month)}</select>`
+  main.innerHTML='<div class="line"><h1>Subcarteres</h1>'+picker+'</div>'+
+    '<p class="muted">El resum només compta el pressupost de cada subcartera. Aquí veus les despeses previstes per al mes seleccionat.</p>'+
+    (parents.map(x=>{
+      const children=dependents(x.id)
+      const movements=schedule([x,...children],period.getFullYear())[period.getMonth()].rows
+      const amounts=new Map()
+      for(const {item,amount} of movements)amounts.set(item,(amounts.get(item)||0)+amount)
+      const budget=amounts.get(x)||0
+      const used=children.reduce((sum,y)=>sum+(amounts.get(y)||0),0)
+      const free=budget-used
+      const percent=budget?' · '+(Math.abs(free)/budget).toLocaleString('ca-ES',{style:'percent',maximumFractionDigits:2}):''
+      return `<section class="card wallet">
+        <div class="line"><h2>${esc(x.name)} · ${euro(budget)}</h2>${btn('Edita',`edit('${x.id}')`)}</div>
+        ${budget?`<progress aria-label="Pressupost utilitzat" max="${budget}" value="${Math.min(used,budget)}"></progress>`:'<p>Sense pressupost aquest mes.</p>'}
+        <div class="line"><small>Assignat: ${euro(used)}</small>
+        <b class="${free<0?'danger':'green'}">${free<0?'Excés':'Disponible'}: ${euro(Math.abs(free))}${percent}</b></div>
+        ${children.map(y=>row(y,null,amounts.get(y)||0)).join('')}
+        ${btn('＋ Nova despesa vinculada',`edit(null,'${x.id}')`)}
+      </section>`
+    }).join('')||'<section class="card"><h2>Crea la primera subcartera</h2><p>Crea una despesa amb el pressupost, per exemple «Coses de casa». Després, en crear o editar una altra despesa, tria «Coses de casa» a «Depèn de».</p>'+btn('Ves a Entrades','go(1)')+'</section>')
+}
 function row(x,date,amount){
   const income=x.type==='income'
+  const parent=x.parentId&&db.items.find(y=>y.id===x.parentId)
   const state=x.end<=today&&x.end?'Finalitzada':paused(x,today)?'En pausa':today<x.start?'Programada':!x.unit&&today>x.start?'Completada':'Activa'
   return `<button class="row" onclick="edit('${x.id}')">
     <small>${date?fmt(date):state}</small><span>${esc(x.name)}<br>
     <small>${x.unit?'Cada '+x.every+' '+x.unit:'Una vegada'}</small>
+    ${page===1&&parent?'<span class="tag">↳ '+esc(parent.name)+'</span>':''}
     ${tags().filter(([key])=>x.tags.includes(key)).map(([,label])=>'<span class="tag">'+esc(label)+'</span>').join('')}</span>
     <b class="${income?'green':''}">${income?'+':'−'}${euro(amount??at(x,today)??x.prices[0].amount)}</b> ›</button>`
 }
@@ -48,10 +76,10 @@ function priceHistory(items,selector){
 }
 function render(){
   document.querySelectorAll('nav button').forEach((b,i)=>b.classList.toggle('active',i===page))
-  const items=db.items.filter(x=>!filter||x.tags.includes(filter))
+  const items=db.items.filter(x=>(page!==0||!x.parentId)&&(!filter||x.tags.includes(filter)))
   const selector=`<select aria-label="Filtra per etiqueta" onchange="filter=this.value;render()">${options([['','Totes les etiquetes'],...tags()],filter)}</select>`
-  if(page===3)return priceHistory(items,selector)
-  if(page===2){
+  if(page===4)return priceHistory(items,selector)
+  if(page===3){
     main.innerHTML='<div class="line"><h1>Etiquetes</h1>'+btn('＋ Nou grup','group()')+'</div>'+
     db.groups.map(g=>`<section class="card"><div class="line"><h2>${esc(g.name)}</h2>${btn('Edita',`group('${g.id}')`)}</div>${g.values.map(v=>'<span class="tag">'+esc(v.name)+'</span>').join('')}</section>`).join('')+
     (!db.groups.length?'Crea un grup com «Mètode de pagament» i afegeix-hi valors com «Visa» o «Efectiu».':'')
@@ -62,8 +90,9 @@ function render(){
     return
   }
   const now=new Date(), year=now.getFullYear(), start=now.getMonth()
-  const ms=schedule(items,year).slice(start).concat(schedule(items,year+1).slice(0,start)), m=ms[month]
   const label=i=>names[(start+i)%12]+' '+(year+Math.floor((start+i)/12))
+  if(page===2)return wallets(year,start,label)
+  const ms=schedule(items,year).slice(start).concat(schedule(items,year+1).slice(0,start)), m=ms[month]
   const max=Math.max(1,...ms.flatMap(x=>[x.expense,x.income]))
   const avg=ms.reduce((s,x)=>s+x.expense,0)/12
   const total=ms.reduce((s,x)=>s+x.expense,0)
@@ -108,8 +137,13 @@ function group(key){
 }
 const money=()=>field('Import (€)','price','','number','min="0" step="0.01"')
 const dateField=(start)=>field('Data d’efecte','date',start>today?start:today,'date','min="'+start+'"')
-function edit(key){
+function edit(key,parentId){
   const x=db.items.find(x=>x.id===key)||{id:id(),tags:[],prices:[],breaks:[]}
+  const parents=db.items.filter(y=>y.type==='expense'&&!y.parentId&&y.id!==x.id)
+  const link=x.type==='income'?'':dependents(x.id).length?
+    '<p>Aquesta despesa és una subcartera. Desvincula les despeses abans de moure-la o esborrar-la.</p>':
+    `<label id="walletLink">Depèn de<select name="parentId">${options([['','Cartera principal'],...parents.map(y=>[y.id,y.name+' · '+fmt(y.start)])],x.parentId||parentId||'')}</select>
+    <small>Una despesa vinculada no se suma al resum principal.</small></label>`
   const labels=db.groups.map(g=>`<fieldset><legend>${esc(g.name)}</legend>${g.values.map(v=>`<label><input type="checkbox" name="tags" value="${v.id}" ${x.tags.includes(v.id)?'checked':''}>${esc(v.name)}</label>`).join('')}</fieldset>`).join('')
   const action=(l,k)=>btn(l,`changeEntry('${key}','${k}')`)
   const history=key?`<button type="button" class="danger" onclick="removeEntry('${key}')">Esborra ${x.type==='expense'?'la despesa':'l’ingrés'}</button><p>Inici: ${fmt(x.start)} · ${x.type==='expense'?'Despesa':'Ingrés'} · ${x.unit?'Cada '+x.every+' '+x.unit:'Una vegada'}</p>
@@ -117,9 +151,9 @@ function edit(key){
   ${x.breaks.map(b=>'<p>Pausa: '+fmt(b.start)+(b.end?' → represa: '+fmt(b.end):'')).join('')}
   ${x.end?'<p>Fi: '+fmt(x.end)+'</p>':'<div class="tools">'+action('Canvia l’import','price')+(x.breaks.at(-1)&&!x.breaks.at(-1).end?action('Reprèn','resume'):action('Pausa','pause'))+action('Finalitza','end')+'</div>'}`:''
   form(key?x.name:'Nova entrada',history+field('Nom','label',x.name)+(key?'':`
-    <label>Tipus<select name="kind"><option value="expense">Despesa</option><option value="income">Ingrés</option></select></label>
+    <label>Tipus<select name="kind" onchange="document.getElementById('walletLink').hidden=this.value==='income'"><option value="expense">Despesa</option><option value="income">Ingrés</option></select></label>
     ${money()}${field('Primera data','start',today,'date','min="1000-01-01" max="9999-12-31"')}
-    <div class="tools">${field('Cada','every',1,'number','min="1" max="99999"')}<label>Freqüència<select name="unit">${options([['dies','Dies'],['setmanes','Setmanes'],['mesos','Mesos'],['anys','Anys'],['','Una vegada']],'mesos')}</select></label></div>`)+labels,(f,data)=>{
+    <div class="tools">${field('Cada','every',1,'number','min="1" max="99999"')}<label>Freqüència<select name="unit">${options([['dies','Dies'],['setmanes','Setmanes'],['mesos','Mesos'],['anys','Anys'],['','Una vegada']],'mesos')}</select></label></div>`)+link+labels,(f,data)=>{
       if(!f.label.trim())return
       x.name=f.label.trim()
       x.tags=data.getAll('tags')
@@ -129,6 +163,8 @@ function edit(key){
         const offset=(+x.start.slice(0,4)-new Date().getFullYear())*12 + Number(x.start.slice(5,7))-1-new Date().getMonth()
         month=offset>=0&&offset<12?offset:0
       }
+      if(x.type==='expense'&&f.parentId)x.parentId=f.parentId
+      else delete x.parentId
       if(!x.tags.includes(filter))filter=''
       save()
     })
@@ -152,6 +188,7 @@ function changeEntry(key,kind){
 }
 render()
 function removeEntry(key){
+  if(dependents(key).length)return alert('Desvincula primer les despeses de la subcartera des d’Entrades.')
   const entry=db.items.find(x=>x.id===key)
   if(!entry||!confirm('Esborra «'+entry.name+'», inclosos l’historial i totes les repeticions? Per conservar el passat, tria Finalitza.'))return
   db.items=db.items.filter(x=>x.id!==key)

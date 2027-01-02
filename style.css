@@ -31,6 +31,7 @@ small .out,small .in{display:inline-block;width:10px;height:10px;border-radius:3
 .row{width:100%;text-align:left;border-top:1px solid #eceef5;border-radius:0;padding:14px 0;margin-top:8px;overflow-wrap:anywhere}
 .row span{flex:1}
 .row b{white-space:nowrap}
+.row.past-expense,.row.past-expense small,.row.past-expense .tag{color:#9ca3af}
 .tag{display:inline-block;font-size:12px;padding:4px 8px;border-radius:7px;background:#eef0fa;margin:3px;color:#505984}
 dialog{width:min(490px,96%);color:inherit}
 dialog::backdrop{background:#10193966}

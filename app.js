@@ -43,11 +43,11 @@ function wallets(year,start,label){
       </section>`
     }).join('')||'<section class="card"><h2>Crea la primera subcartera</h2><p>Crea una despesa amb el pressupost, per exemple «Coses de casa». Després, en crear o editar una altra despesa, tria «Coses de casa» a «Depèn de».</p>'+btn('Ves a Entrades','go(1)')+'</section>')
 }
-function row(x,date,amount){
+function row(x,date,amount,pastExpense=false){
   const income=x.type==='income'
   const parent=x.parentId&&db.items.find(y=>y.id===x.parentId)
   const state=x.end<=today&&x.end?'Finalitzada':paused(x,today)?'En pausa':today<x.start?'Programada':!x.unit&&today>x.start?'Completada':'Activa'
-  return `<button class="row" onclick="edit('${x.id}')">
+  return `<button class="row${pastExpense?' past-expense':''}" onclick="edit('${x.id}')">
     <small>${date?fmt(date):state}</small><span>${esc(x.name)}<br>
     <small>${x.unit?'Cada '+x.every+' '+x.unit:'Una vegada'}</small>
     ${page===1&&parent?'<span class="tag">↳ '+esc(parent.name)+'</span>':''}
@@ -90,6 +90,7 @@ function render(){
     return
   }
   const now=new Date(), year=now.getFullYear(), start=now.getMonth()
+  const currentDate=now.toLocaleDateString('sv-SE')
   const label=i=>names[(start+i)%12]+' '+(year+Math.floor((start+i)/12))
   if(page===2)return wallets(year,start,label)
   const ms=schedule(items,year).slice(start).concat(schedule(items,year+1).slice(0,start)), m=ms[month]
@@ -109,7 +110,7 @@ function render(){
   <div class="line"><small>Mesos segons la despesa mitjana</small><label class="margin">Marge ± <input type="number" min="0" max="100" step="1" value="${margin}" onchange="if(this.value && this.checkValidity()){margin=+this.value;localStorage.compasMargin=margin}render()"> %</label></div></details>
   ${!items.length?'<p class="muted">Afegeix la primera entrada per veure la previsió. Selecciona un mes per consultar-ne el detall.</p>':''}<div class="chart">${ms.map((x,i)=>`<button class="bar ${i===month?'active':''}" onclick="month=${i};render()" title="${label(i)} · Despeses: ${euro(x.expense)} · Ingressos: ${euro(x.income)}"><span class="total">${euro(x.expense)}</span><span class="pair"><span class="out" style="height:${100*x.expense/max}%"></span><span class="in" style="height:${100*x.income/max}%"></span></span>${label(i).slice(0,3)}</button>`).join('')}</div></section>
   <section class="card"><div class="line"><h2>${label(month)}</h2><b>Saldo: ${euro(m.income-m.expense)}</b></div>
-  ${m.rows.map(r=>row(r.item,r.date,r.amount)).join('')||'<p class="muted">No hi ha moviments previstos aquest mes.</p>'+btn('＋ Nova entrada','edit()')}</section>`
+  ${m.rows.map(r=>row(r.item,r.date,r.amount,month===0&&r.item.type==='expense'&&r.date<currentDate)).join('')||'<p class="muted">No hi ha moviments previstos aquest mes.</p>'+btn('＋ Nova entrada','edit()')}</section>`
 }
 function form(title,body,submit){
   modal.innerHTML=`<div class="line"><h2>${esc(title)}</h2>${btn('Tanca','modal.close()')}</div><form>${body}<button class="primary">Desa</button></form>`
